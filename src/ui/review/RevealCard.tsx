@@ -18,20 +18,27 @@ export function RevealCard({ reveal }: { reveal: Reveal }) {
           {f.flag} {f.text}
         </Text>
       ))}
-      {reveal.example && (
+      {reveal.examples.length > 0 && (
         <View
           style={{
             marginTop: 6,
-            gap: 2,
+            gap: 10,
             borderTopWidth: 1,
             borderTopColor: t.border,
             paddingTop: 8,
           }}
         >
-          <Text style={{ color: t.muted, fontSize: 13 }}>
-            Your sentence: {reveal.example.english}
+          <Text style={{ color: t.muted, fontSize: 13, fontWeight: '700' }}>
+            {reveal.examples.length === 1
+              ? 'YOUR SENTENCE'
+              : `YOUR SENTENCES (${reveal.examples.length})`}
           </Text>
-          <HighlightedText text={reveal.example.text} ranges={reveal.example.ranges} />
+          {reveal.examples.map((ex, i) => (
+            <View key={`${i}-${ex.text}`} style={{ gap: 2 }}>
+              <HighlightedText text={ex.text} ranges={ex.ranges} />
+              <Text style={{ color: t.muted, fontSize: 14 }}>{ex.english}</Text>
+            </View>
+          ))}
         </View>
       )}
     </Card>

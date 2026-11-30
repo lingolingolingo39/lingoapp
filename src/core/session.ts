@@ -71,8 +71,11 @@ export interface Example {
 export interface Reveal {
   key: string;
   forms: { flag: string; name: string; text: string }[];
-  example: Example | null;
+  /** Up to MAX_EXAMPLES of your own sentences that use the word (all of them if fewer). */
+  examples: Example[];
 }
+
+export const MAX_EXAMPLES = 3;
 
 interface Base {
   id: string;
@@ -140,6 +143,8 @@ export interface PickInput {
   newQuota: number;
   size: number;
   rng: Rng;
+  /** Only words of these parts of speech get cards in this round. */
+  focus: Category[];
 }
 
 export const cardKey = (wordId: string, lang: string) => `${wordId}|${lang}`;
@@ -154,6 +159,7 @@ export function overview(input: Omit<PickInput, 'size' | 'rng'>): Overview {
   let due = 0;
   let fresh = 0;
   for (const w of input.words) {
+    if (!input.focus.includes(w.category)) continue;
     for (const l of input.languages) {
       if (!isEligible(w, l.code)) continue;
       const st = input.states.get(cardKey(w.id, l.code));
@@ -164,11 +170,42 @@ export function overview(input: Omit<PickInput, 'size' | 'rng'>): Overview {
   return { due, newAvailable: Math.min(fresh, input.newQuota) };
 }
 
+export interface CategoryCounts {
+  /** Words you have used (they become cards). */
+  words: number;
+  due: number;
+  fresh: number;
+}
+
+/** Per part of speech, for the "what do you want to study" list. Ignores the focus. */
+export function categoryCounts(
+  input: Pick<PickInput, 'words' | 'languages' | 'states' | 'today'>,
+): Record<Category, CategoryCounts> {
+  const out: Record<Category, CategoryCounts> = {
+    verb: { words: 0, due: 0, fresh: 0 },
+    adjective: { words: 0, due: 0, fresh: 0 },
+    noun: { words: 0, due: 0, fresh: 0 },
+    other: { words: 0, due: 0, fresh: 0 },
+  };
+  for (const w of input.words) {
+    if (w.useCount < 1) continue;
+    out[w.category].words++;
+    for (const l of input.languages) {
+      if (!isEligible(w, l.code)) continue;
+      const st = input.states.get(cardKey(w.id, l.code));
+      if (!st) out[w.category].fresh++;
+      else if (isDue(st, input.today)) out[w.category].due++;
+    }
+  }
+  return out;
+}
+
 /** Due cards first (oldest due first), then new cards up to the daily quota; shuffled together. */
 export function pickRoundCards(input: PickInput): CardRef[] {
   const dueCards: CardRef[] = [];
   const freshCards: CardRef[] = [];
   for (const w of input.words) {
+    if (!input.focus.includes(w.category)) continue;
     for (const l of input.languages) {
       if (!isEligible(w, l.code)) continue;
       const st = input.states.get(cardKey(w.id, l.code));
@@ -224,15 +261,21 @@ function examplesFor(ctx: Context, w: ReviewWord, lang: string) {
   return out;
 }
 
-function buildReveal(ctx: Context, w: ReviewWord, lang: string): Reveal {
-  const ex = examplesFor(ctx, w, lang);
-  const pick = ex.length > 0 ? ex[Math.floor(ctx.rng() * ex.length)] : null;
+type Found = { sentence: ReviewSentence; text: string; ranges: Range[] };
+
+/** `first` (e.g. the sentence used in a fill-the-gap question) always comes first. */
+function buildReveal(ctx: Context, w: ReviewWord, lang: string, first?: Found): Reveal {
+  const rest = shuffle(
+    examplesFor(ctx, w, lang).filter((e) => e.sentence.id !== first?.sentence.id),
+    ctx.rng,
+  );
+  const chosen = (first ? [first, ...rest] : rest).slice(0, MAX_EXAMPLES);
   return {
     key: w.key,
     forms: ctx.languages
       .filter((l) => w.forms[l.code]?.display.trim())
       .map((l) => ({ flag: l.flag, name: l.name, text: stripMd(w.forms[l.code].display) })),
-    example: pick ? { english: pick.sentence.english, text: pick.text, ranges: pick.ranges } : null,
+    examples: chosen.map((e) => ({ english: e.sentence.english, text: e.text, ranges: e.ranges })),
   };
 }
 
@@ -353,10 +396,7 @@ function gap(ctx: Context, card: CardRef, w: ReviewWord): GapItem | null {
     kind: 'gap',
     id: `${card.wordId}:${card.lang}:gap`,
     card,
-    reveal: {
-      ...buildReveal(ctx, w, card.lang),
-      example: { english: chosen.sentence.english, text: chosen.text, ranges: chosen.ranges },
-    },
+    reveal: buildReveal(ctx, w, card.lang, chosen),
     lang,
     english: chosen.sentence.english,
     textWithBlank: chosen.text.slice(0, a) + BLANK + chosen.text.slice(b),

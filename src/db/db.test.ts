@@ -7,7 +7,7 @@ import type { Seed } from '../../scripts/import-legacy';
 import { progress, progressByCategory } from '../core/progress';
 import { migrate, seedIfEmpty } from './init';
 import { getSetting, listReviewStates, listWords } from './queries';
-import { answerCard, getReviewOverview, startRound } from './review';
+import { answerCard, getReviewOverview, setReviewFocus, startRound } from './review';
 import * as schema from './schema';
 import type { Db, RawSql } from './types';
 
@@ -107,11 +107,12 @@ describe('review persistence', () => {
   });
 
   test('fresh start: 20 new cards available today, none due, streak 0', () => {
-    expect(getReviewOverview(db, '2026-12-01')).toEqual({
+    expect(getReviewOverview(db, '2026-12-01')).toMatchObject({
       due: 0,
       newAvailable: 20,
       streak: 0,
       reviewedToday: 0,
+      focus: ['verb'],
     });
   });
 
@@ -145,6 +146,20 @@ describe('review persistence', () => {
     const s1 = answerCard(db, first.card, 'good', '2026-12-01');
     answerCard(db, { ...first.card, isNew: false, state: s1 }, 'again', '2026-12-01');
     expect(listReviewStates(db).size).toBe(1);
+  });
+
+  test('the study focus is saved and changes what is offered', () => {
+    expect(getReviewOverview(db, '2026-12-01').byCategory.verb.words).toBe(60);
+    setReviewFocus(db, ['adjective', 'noun']);
+    const o = getReviewOverview(db, '2026-12-01');
+    expect(o.focus).toEqual(['adjective', 'noun']);
+    const items = startRound(db, '2026-12-01', 500);
+    const words = listWords(db);
+    const cat = new Map(words.map((w) => [w.id, w.category]));
+    expect(items.every((i) => cat.get(i.card.wordId) !== 'verb')).toBe(true);
+    // never ends up with an empty focus
+    setReviewFocus(db, []);
+    expect(getReviewOverview(db, '2026-12-01').focus).toEqual(['verb']);
   });
 
   test('after 20 new cards no more new cards are offered today', () => {

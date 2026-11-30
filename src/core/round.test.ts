@@ -6,7 +6,7 @@ const item = (id: string, isNew = false): ReviewItem => ({
   kind: 'flashcard',
   id,
   card: { wordId: id, lang: 'tr', state: newCard('2026-12-01'), isNew },
-  reveal: { key: id, forms: [], example: null },
+  reveal: { key: id, forms: [], examples: [] },
   direction: 'toLang',
   lang: { code: 'tr', name: 'Turkish', flag: '🇹🇷' },
   front: id,

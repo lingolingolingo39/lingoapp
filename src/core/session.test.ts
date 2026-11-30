@@ -3,7 +3,9 @@ import { countUses } from './counter';
 import {
   buildItems,
   cardKey,
+  categoryCounts,
   isEligible,
+  MAX_EXAMPLES,
   overview,
   pickRoundCards,
   seededRng,
@@ -14,6 +16,7 @@ import {
   type ReviewSentence,
   type ReviewWord,
 } from './session';
+import type { Category } from './progress';
 import { newCard, schedule, type CardState } from './srs';
 
 const TODAY = '2026-12-01';
@@ -117,7 +120,16 @@ test('building the whole deck is fast enough for a phone', () => {
 });
 
 describe('choosing a round', () => {
-  const base = { words, languages, today: TODAY, size: 15, newQuota: 20, rng: seededRng('pick') };
+  const everything: Category[] = ['verb', 'adjective', 'noun', 'other'];
+  const base = {
+    words,
+    languages,
+    today: TODAY,
+    size: 15,
+    newQuota: 20,
+    rng: seededRng('pick'),
+    focus: everything,
+  };
 
   test('only used words become cards; fresh start = all new, capped at the quota', () => {
     const states = new Map<string, CardState>();
@@ -159,4 +171,76 @@ test('seededRng is repeatable', () => {
   const a = seededRng('x');
   const b = seededRng('x');
   expect([a(), a(), a()]).toEqual([b(), b(), b()]);
+});
+
+describe('study focus (part of speech)', () => {
+  const base = {
+    words,
+    languages,
+    today: TODAY,
+    size: 500,
+    newQuota: 500,
+    rng: seededRng('focus'),
+  };
+  const states = new Map<string, CardState>();
+
+  test('only the chosen parts of speech get cards', () => {
+    const round = pickRoundCards({ ...base, states, focus: ['verb'] });
+    const byId = new Map(words.map((w) => [w.id, w]));
+    expect(round.length).toBeGreaterThan(0);
+    expect(round.every((c) => byId.get(c.wordId)!.category === 'verb')).toBe(true);
+    // 60 verbs × 4 languages = 240 cards instead of ~630 for everything
+    expect(round).toHaveLength(240);
+  });
+
+  test('several parts of speech can be combined', () => {
+    const round = pickRoundCards({ ...base, states, focus: ['verb', 'adjective'] });
+    expect(round).toHaveLength((60 + 35) * 4);
+  });
+
+  test('overview follows the focus; categoryCounts ignores it', () => {
+    expect(overview({ ...base, states, focus: ['adjective'] }).newAvailable).toBe(35 * 4);
+    const counts = categoryCounts({ ...base, states });
+    expect(counts.verb.words).toBe(60);
+    expect(counts.verb.fresh).toBe(240);
+    expect(counts.noun.words).toBe(62);
+  });
+});
+
+describe('your sentences on the answer screen', () => {
+  const items = buildItems({
+    cards: allCards(2),
+    words,
+    languages,
+    sentences,
+    rng: seededRng('examples'),
+  });
+
+  test('at most 3 sentences, all distinct, each really containing the word', () => {
+    for (const item of items) {
+      const ex = item.reveal.examples;
+      expect(ex.length).toBeLessThanOrEqual(MAX_EXAMPLES);
+      expect(new Set(ex.map((e) => e.text)).size).toBe(ex.length);
+      for (const e of ex) expect(e.ranges.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('a word used 3+ times shows 3 sentences; a word used once shows 1', () => {
+    const byKey = (key: string) => words.find((w) => w.key === key)!;
+    const itemFor = (key: string, lang: string) =>
+      items.find((i) => i.card.wordId === byKey(key).id && i.card.lang === lang)!;
+    expect(itemFor('do', 'tr').reveal.examples).toHaveLength(3); // used 19×
+    const once = words.find(
+      (w) => w.useCount === 1 && w.category === 'verb' && w.key !== 'where (from)',
+    )!;
+    expect(itemFor(once.key, 'tr').reveal.examples.length).toBeLessThanOrEqual(1);
+  });
+
+  test('a fill-the-gap question includes its own sentence among the examples', () => {
+    const gaps = items.filter((i) => i.kind === 'gap');
+    expect(gaps.length).toBeGreaterThan(20);
+    for (const g of gaps) {
+      if (g.kind === 'gap') expect(g.reveal.examples[0].text).toBe(g.fullText);
+    }
+  });
 });
