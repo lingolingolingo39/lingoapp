@@ -1,6 +1,6 @@
-import Database from 'better-sqlite3';
 import { getTableColumns } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { drizzle } from 'drizzle-orm/sql-js';
+import initSqlJs, { type Database } from 'sql.js';
 
 import seed from '../../assets/seed.json';
 import type { Seed } from '../../scripts/import-legacy';
@@ -10,14 +10,19 @@ import { getSetting, listWords } from './queries';
 import * as schema from './schema';
 import type { Db, RawSql } from './types';
 
+let SQL: Awaited<ReturnType<typeof initSqlJs>>;
+beforeAll(async () => {
+  SQL = await initSqlJs(); // pure-JS/WASM SQLite: no native build needed on any computer
+});
+
 function open() {
-  const sqlite = new Database(':memory:');
+  const sqlite: Database = new SQL.Database();
   const raw: RawSql = {
     exec: (sql) => void sqlite.exec(sql),
-    getUserVersion: () => sqlite.pragma('user_version', { simple: true }) as number,
-    setUserVersion: (v) => void sqlite.pragma(`user_version = ${v}`),
+    getUserVersion: () => Number(sqlite.exec('PRAGMA user_version')[0].values[0][0]),
+    setUserVersion: (v) => void sqlite.exec(`PRAGMA user_version = ${v}`),
   };
-  // better-sqlite3 run result type differs from expo-sqlite's, hence the cast
+  // sql.js run result type differs from expo-sqlite's, hence the cast
   const db = drizzle(sqlite, { schema }) as unknown as Db;
   return { sqlite, raw, db };
 }
@@ -37,7 +42,8 @@ test('DDL creates exactly the columns the drizzle schema declares', () => {
     chat_messages: schema.chatMessages,
   };
   for (const [name, table] of Object.entries(tables)) {
-    const real = (sqlite.pragma(`table_info(${name})`) as { name: string }[]).map((c) => c.name);
+    const info = sqlite.exec(`PRAGMA table_info(${name})`)[0];
+    const real = info.values.map((row) => String(row[info.columns.indexOf('name')]));
     const declared = Object.values(getTableColumns(table)).map((c) => c.name);
     expect(real.sort()).toEqual(declared.sort());
   }
@@ -50,9 +56,14 @@ test('migrate is idempotent', () => {
 });
 
 describe('first-launch seed', () => {
-  const { raw, db } = open();
-  migrate(raw);
-  const loaded = seedIfEmpty(db, seed as Seed);
+  let db: Db;
+  let loaded: boolean;
+  beforeAll(() => {
+    const opened = open();
+    db = opened.db;
+    migrate(opened.raw);
+    loaded = seedIfEmpty(db, seed as Seed);
+  });
 
   test('loads once, not twice', () => {
     expect(loaded).toBe(true);
