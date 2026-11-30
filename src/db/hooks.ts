@@ -1,5 +1,9 @@
 import { useMemo } from 'react';
 
+import { dayString } from '../core/srs';
+import { getReviewOverview } from './review';
+import { useDataVersion } from './version';
+
 import {
   getSetting,
   getWordDetail,
@@ -57,4 +61,12 @@ export const useNotes = () => {
 export const useWordDetail = (id: string) => {
   const db = useDb();
   return useMemo(() => getWordDetail(db, id), [db, id]);
+};
+
+/** Due / new card counts and the streak. Refreshes after every answer. */
+export const useReviewOverview = () => {
+  const db = useDb();
+  const version = useDataVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the refresh trigger
+  return useMemo(() => getReviewOverview(db, dayString()), [db, version]);
 };

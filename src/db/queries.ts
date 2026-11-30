@@ -1,8 +1,20 @@
 import { desc, eq } from 'drizzle-orm';
 
 import { countUses } from '../core/counter';
+import { emptyStats, type ReviewStats } from '../core/reviewStats';
+import type { ReviewWord } from '../core/session';
+import type { CardState } from '../core/srs';
 import type { Category, WordCount } from '../core/progress';
-import { languages, notes, sentenceEntries, sentences, settings, wordForms, words } from './schema';
+import {
+  languages,
+  notes,
+  reviews,
+  sentenceEntries,
+  sentences,
+  settings,
+  wordForms,
+  words,
+} from './schema';
 import type { Db } from './types';
 
 export interface WordRow extends WordCount {
@@ -163,3 +175,66 @@ export function getWordDetail(db: Db, id: string): WordDetail | null {
   }
   return { id: w.id, key: w.key, category: w.category as Category, useCount: w.useCount, forms };
 }
+
+export function setSetting(db: Db, key: string, value: unknown): void {
+  const json = JSON.stringify(value);
+  db.insert(settings)
+    .values({ key, value: json })
+    .onConflictDoUpdate({ target: settings.key, set: { value: json } })
+    .run();
+}
+
+/** Words with every language's display text and stems, for building review questions. */
+export function listReviewWords(db: Db): ReviewWord[] {
+  const forms = new Map<string, ReviewWord['forms']>();
+  for (const f of db.select().from(wordForms).all()) {
+    const m = forms.get(f.wordId) ?? {};
+    m[f.lang] = { display: f.display, stems: safeJson<string[]>(f.stems, []) };
+    forms.set(f.wordId, m);
+  }
+  return db
+    .select()
+    .from(words)
+    .all()
+    .map((w) => ({
+      id: w.id,
+      key: w.key,
+      category: w.category as Category,
+      useCount: w.useCount,
+      forms: forms.get(w.id) ?? {},
+    }));
+}
+
+/** Saved flashcard states, keyed `${wordId}|${lang}`. */
+export function listReviewStates(db: Db): Map<string, CardState> {
+  const out = new Map<string, CardState>();
+  for (const r of db.select().from(reviews).all()) {
+    out.set(`${r.wordId}|${r.lang}`, {
+      ease: r.ease,
+      intervalDays: r.intervalDays,
+      reps: r.reps,
+      lapses: r.lapses,
+      dueAt: r.dueAt,
+    });
+  }
+  return out;
+}
+
+export function saveReviewState(db: Db, wordId: string, lang: string, c: CardState): void {
+  const values = {
+    wordId,
+    lang,
+    ease: c.ease,
+    intervalDays: c.intervalDays,
+    reps: c.reps,
+    lapses: c.lapses,
+    dueAt: c.dueAt,
+  };
+  db.insert(reviews)
+    .values(values)
+    .onConflictDoUpdate({ target: [reviews.wordId, reviews.lang], set: values })
+    .run();
+}
+
+export const getReviewStats = (db: Db, today: string): ReviewStats =>
+  getSetting<ReviewStats>(db, 'review_stats', emptyStats(today));

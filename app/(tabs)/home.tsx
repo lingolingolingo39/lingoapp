@@ -2,7 +2,14 @@ import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { lowFrequency, mastered, progress, progressByCategory } from '@/core/progress';
-import { useGoals, useLanguages, useLegacyCheck, useSentences, useWords } from '@/db/hooks';
+import {
+  useGoals,
+  useLanguages,
+  useLegacyCheck,
+  useReviewOverview,
+  useSentences,
+  useWords,
+} from '@/db/hooks';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { ProgressRing } from '@/ui/ProgressRing';
@@ -25,6 +32,7 @@ export default function Home() {
   const sentences = useSentences();
   const languages = useLanguages();
   const check = useLegacyCheck();
+  const review = useReviewOverview();
   const { goalWords, targetUses } = useGoals();
 
   const by = progressByCategory(words);
@@ -73,10 +81,11 @@ export default function Home() {
           onPress={() => router.push('/practice')}
         />
         <Button
-          label="🧠  Review"
+          label={`🧠  Review · ${review.due + review.newAvailable} cards`}
           variant="secondary"
-          disabled
-          hint="Coming in a later milestone"
+          disabled={review.due + review.newAvailable === 0}
+          hint={review.streak > 0 ? `🔥 ${review.streak}-day streak` : undefined}
+          onPress={() => router.navigate('/review')}
         />
       </View>
 

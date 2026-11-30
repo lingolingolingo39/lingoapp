@@ -6,7 +6,8 @@ import seed from '../../assets/seed.json';
 import type { Seed } from '../../scripts/import-legacy';
 import { progress, progressByCategory } from '../core/progress';
 import { migrate, seedIfEmpty } from './init';
-import { getSetting, listWords } from './queries';
+import { getSetting, listReviewStates, listWords } from './queries';
+import { answerCard, getReviewOverview, startRound } from './review';
 import * as schema from './schema';
 import type { Db, RawSql } from './types';
 
@@ -93,5 +94,65 @@ describe('first-launch seed', () => {
   test('settings defaults', () => {
     expect(getSetting(db, 'goal_words', 0)).toBe(200);
     expect(getSetting(db, 'native_lang', '')).toBe('Korean');
+  });
+});
+
+describe('review persistence', () => {
+  let db: Db;
+  beforeEach(() => {
+    const opened = open();
+    db = opened.db;
+    migrate(opened.raw);
+    seedIfEmpty(db, seed as Seed);
+  });
+
+  test('fresh start: 20 new cards available today, none due, streak 0', () => {
+    expect(getReviewOverview(db, '2026-12-01')).toEqual({
+      due: 0,
+      newAvailable: 20,
+      streak: 0,
+      reviewedToday: 0,
+    });
+  });
+
+  test('a round has up to 15 playable items', () => {
+    const items = startRound(db, '2026-12-01');
+    expect(items).toHaveLength(15);
+    expect(items.every((i) => i.card.isNew && i.kind === 'flashcard')).toBe(true);
+  });
+
+  test('answering saves the schedule, uses up the new-card quota and starts the streak', () => {
+    const items = startRound(db, '2026-12-01');
+    const next = answerCard(db, items[0].card, 'good', '2026-12-01');
+    expect(next).toMatchObject({ reps: 1, intervalDays: 1, dueAt: '2026-12-02' });
+
+    const o = getReviewOverview(db, '2026-12-01');
+    expect(o).toMatchObject({ streak: 1, reviewedToday: 1, newAvailable: 19 });
+
+    const stored = listReviewStates(db).get(`${items[0].card.wordId}|${items[0].card.lang}`);
+    expect(stored).toEqual(next);
+
+    // Next day the card is due again, and the streak continues after another review.
+    expect(getReviewOverview(db, '2026-12-02')).toMatchObject({
+      due: 1,
+      newAvailable: 20,
+      streak: 1,
+    });
+  });
+
+  test('answering the same card twice updates it, never duplicates it', () => {
+    const [first] = startRound(db, '2026-12-01');
+    const s1 = answerCard(db, first.card, 'good', '2026-12-01');
+    answerCard(db, { ...first.card, isNew: false, state: s1 }, 'again', '2026-12-01');
+    expect(listReviewStates(db).size).toBe(1);
+  });
+
+  test('after 20 new cards no more new cards are offered today', () => {
+    for (let i = 0; i < 20; i++) {
+      const [item] = startRound(db, '2026-12-01', 1);
+      answerCard(db, item.card, 'good', '2026-12-01');
+    }
+    expect(getReviewOverview(db, '2026-12-01').newAvailable).toBe(0);
+    expect(startRound(db, '2026-12-01')).toHaveLength(0);
   });
 });
