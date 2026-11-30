@@ -19,10 +19,17 @@ test('skipping a day breaks the streak', () => {
   expect(recordReview(s, '2026-12-03', false).streak).toBe(1);
 });
 
-test('new-card quota', () => {
+test('no daily cap by default', () => {
   let s = emptyStats('2026-12-01');
-  expect(newCardsLeft(s, '2026-12-01')).toBe(DAILY_NEW_LIMIT);
+  for (let i = 0; i < 100; i++) s = recordReview(s, '2026-12-01', true);
+  expect(DAILY_NEW_LIMIT).toBe(Number.POSITIVE_INFINITY);
+  expect(newCardsLeft(s, '2026-12-01')).toBe(Number.POSITIVE_INFINITY);
+});
+
+test('a cap can still be applied (quota mechanics)', () => {
+  let s = emptyStats('2026-12-01');
+  expect(newCardsLeft(s, '2026-12-01', 20)).toBe(20);
   for (let i = 0; i < 5; i++) s = recordReview(s, '2026-12-01', true);
-  expect(newCardsLeft(s, '2026-12-01')).toBe(DAILY_NEW_LIMIT - 5);
-  expect(newCardsLeft(s, '2026-12-02')).toBe(DAILY_NEW_LIMIT);
+  expect(newCardsLeft(s, '2026-12-01', 20)).toBe(15);
+  expect(newCardsLeft(s, '2026-12-02', 20)).toBe(20);
 });

@@ -39,7 +39,7 @@ export default function Review() {
         <View style={{ flexDirection: 'row' }}>
           <Big value={`🔥 ${o.streak}`} label="day streak" color="#f28c1b" />
           <Big value={o.due} label="cards due" color={t.accent} />
-          <Big value={o.newAvailable} label="new words today" color="#2e9e4f" />
+          <Big value={o.newAvailable} label="new cards" color="#2e9e4f" />
         </View>
       </Card>
 

@@ -106,10 +106,10 @@ describe('review persistence', () => {
     seedIfEmpty(db, seed as Seed);
   });
 
-  test('fresh start: 20 new cards available today, none due, streak 0', () => {
+  test('fresh start: all verb cards are new, none due, streak 0', () => {
     expect(getReviewOverview(db, '2026-12-01')).toMatchObject({
       due: 0,
-      newAvailable: 20,
+      newAvailable: 240, // 60 verbs × 4 languages: everything is available, no daily cap
       streak: 0,
       reviewedToday: 0,
       focus: ['verb'],
@@ -122,13 +122,13 @@ describe('review persistence', () => {
     expect(items.every((i) => i.card.isNew && i.kind === 'flashcard')).toBe(true);
   });
 
-  test('answering saves the schedule, uses up the new-card quota and starts the streak', () => {
+  test('answering saves the schedule, removes the card from the new pile and starts the streak', () => {
     const items = startRound(db, '2026-12-01');
     const next = answerCard(db, items[0].card, 'good', '2026-12-01');
     expect(next).toMatchObject({ reps: 1, intervalDays: 1, dueAt: '2026-12-02' });
 
     const o = getReviewOverview(db, '2026-12-01');
-    expect(o).toMatchObject({ streak: 1, reviewedToday: 1, newAvailable: 19 });
+    expect(o).toMatchObject({ streak: 1, reviewedToday: 1, newAvailable: 239 });
 
     const stored = listReviewStates(db).get(`${items[0].card.wordId}|${items[0].card.lang}`);
     expect(stored).toEqual(next);
@@ -136,7 +136,7 @@ describe('review persistence', () => {
     // Next day the card is due again, and the streak continues after another review.
     expect(getReviewOverview(db, '2026-12-02')).toMatchObject({
       due: 1,
-      newAvailable: 20,
+      newAvailable: 239,
       streak: 1,
     });
   });
@@ -162,12 +162,12 @@ describe('review persistence', () => {
     expect(getReviewOverview(db, '2026-12-01').focus).toEqual(['verb']);
   });
 
-  test('after 20 new cards no more new cards are offered today', () => {
-    for (let i = 0; i < 20; i++) {
+  test('there is no daily cap: after 25 new cards the rest are still offered', () => {
+    for (let i = 0; i < 25; i++) {
       const [item] = startRound(db, '2026-12-01', 1);
       answerCard(db, item.card, 'good', '2026-12-01');
     }
-    expect(getReviewOverview(db, '2026-12-01').newAvailable).toBe(0);
-    expect(startRound(db, '2026-12-01')).toHaveLength(0);
+    expect(getReviewOverview(db, '2026-12-01').newAvailable).toBe(240 - 25);
+    expect(startRound(db, '2026-12-01')).toHaveLength(15);
   });
 });

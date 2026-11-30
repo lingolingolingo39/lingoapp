@@ -11,7 +11,8 @@ export interface ReviewStats {
   lastActiveDay: string | null;
 }
 
-export const DAILY_NEW_LIMIT = 20;
+/** No daily cap on new cards: you practise everything, at your own pace (rounds are short). */
+export const DAILY_NEW_LIMIT = Number.POSITIVE_INFINITY;
 
 export const emptyStats = (today: string): ReviewStats => ({
   day: today,
@@ -42,5 +43,5 @@ export function recordReview(stats: ReviewStats, today: string, wasNew: boolean)
   };
 }
 
-export const newCardsLeft = (stats: ReviewStats, today: string) =>
-  Math.max(0, DAILY_NEW_LIMIT - rollover(stats, today).introducedToday);
+export const newCardsLeft = (stats: ReviewStats, today: string, limit = DAILY_NEW_LIMIT) =>
+  Math.max(0, limit - rollover(stats, today).introducedToday);
