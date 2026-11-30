@@ -47,6 +47,12 @@ export default function Settings() {
           detail="Bring new sentences and words from your Claude chat"
           onPress={() => router.push('/import')}
         />
+        <Row
+          emoji="🐙"
+          title="GitHub source"
+          detail="Repository and token for 'Fetch from GitHub'"
+          onPress={() => router.push('/github')}
+        />
       </Card>
       <Text style={{ color: t.muted, fontSize: 13, fontWeight: '700' }}>GOALS</Text>
       <Card>

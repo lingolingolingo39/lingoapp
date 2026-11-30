@@ -1,8 +1,11 @@
 import * as DocumentPicker from 'expo-document-picker';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 
+import { fetchStudyFiles, GithubError } from '@/core/github';
 import { buildSeed } from '@/core/legacyParse';
+import { loadSource } from '@/db/githubSource';
 import { useUndoInfo } from '@/db/hooks';
 import { applyImport, planImport, undoLastImport, type ImportPlan } from '@/db/importMerge';
 import { useDb } from '@/db/provider';
@@ -25,6 +28,7 @@ const list = (items: string[], max = 8) =>
 
 export default function ImportScreen() {
   const t = useTheme();
+  const router = useRouter();
   const db = useDb();
   const undo = useUndoInfo();
   const [notes, setNotes] = useState<Picked | null>(null);
@@ -32,6 +36,7 @@ export default function ImportScreen() {
   const [removeMissing, setRemoveMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ImportPlan | null>(null);
+  const [fetching, setFetching] = useState(false);
 
   const pick = async (set: (p: Picked) => void) => {
     try {
@@ -46,6 +51,22 @@ export default function ImportScreen() {
       setDone(null);
     } catch (e) {
       setError(`Could not read that file: ${String(e)}`);
+    }
+  };
+
+  const fromGithub = async () => {
+    setFetching(true);
+    setError(null);
+    try {
+      const src = await loadSource(db);
+      const files = await fetchStudyFiles(src);
+      setNotes({ name: `GitHub: ${src.notesPath}`, text: files.notes });
+      setPy(files.stems === null ? null : { name: `GitHub: ${src.stemsPath}`, text: files.stems });
+      setDone(null);
+    } catch (e) {
+      setError(e instanceof GithubError ? e.message : `Could not fetch from GitHub: ${String(e)}`);
+    } finally {
+      setFetching(false);
     }
   };
 
@@ -99,6 +120,26 @@ export default function ImportScreen() {
           </Text>
         </Card>
       )}
+
+      <Card>
+        <Text style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>From GitHub</Text>
+        <Button
+          label={fetching ? 'Fetching…' : '⬇️  Fetch from GitHub'}
+          disabled={fetching}
+          onPress={fromGithub}
+        />
+        <Text
+          onPress={() => router.push('/github')}
+          style={{ color: t.accent, fontSize: 14, paddingVertical: 6 }}
+          accessibilityRole="link"
+        >
+          GitHub settings (repository, token) ›
+        </Text>
+      </Card>
+
+      <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center' }}>
+        — or choose files from your phone —
+      </Text>
 
       <Card>
         <Text style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>1. Notes file</Text>

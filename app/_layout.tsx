@@ -13,6 +13,7 @@ export default function RootLayout() {
         <Stack.Screen name="ask" options={{ title: '💬 Ask' }} />
         <Stack.Screen name="settings" options={{ title: '⚙️ Settings' }} />
         <Stack.Screen name="import" options={{ title: '📥 Import notes' }} />
+        <Stack.Screen name="github" options={{ title: '🐙 GitHub source' }} />
         <Stack.Screen name="session" options={{ title: '🧠 Review round' }} />
         <Stack.Screen name="practice" options={{ title: '💡 Practice next' }} />
         <Stack.Screen name="word/[id]" options={{ title: 'Word' }} />
