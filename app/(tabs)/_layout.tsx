@@ -6,6 +6,16 @@ const tabIcon = (emoji: string) =>
     return <Text style={{ fontSize: 22 }}>{emoji}</Text>;
   };
 
+function MapButton() {
+  return (
+    <Link href="/" replace asChild>
+      <Pressable accessibilityLabel="Choose another set" hitSlop={12} style={{ padding: 10 }}>
+        <Text style={{ fontSize: 22 }}>🗺️</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
 function HeaderButtons() {
   return (
     <>
@@ -25,7 +35,7 @@ function HeaderButtons() {
 
 export default function TabsLayout() {
   return (
-    <Tabs screenOptions={{ headerRight: HeaderButtons }}>
+    <Tabs screenOptions={{ headerRight: HeaderButtons, headerLeft: MapButton }}>
       <Tabs.Screen name="home" options={{ title: 'Home', tabBarIcon: tabIcon('🏠') }} />
       <Tabs.Screen name="write" options={{ title: 'Write', tabBarIcon: tabIcon('✍️') }} />
       <Tabs.Screen name="vocab" options={{ title: 'Vocab', tabBarIcon: tabIcon('📚') }} />

@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { Suspense, useMemo, type ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 
 import seed from '../../assets/seed.json';
 import type { Seed } from '../../scripts/import-legacy';
@@ -34,6 +34,9 @@ function Loading() {
 }
 
 export function DbProvider({ children }: { children: ReactNode }) {
+  // expo-sqlite is not set up for the web build yet, so the browser preview only shows the
+  // screens that need no database (the landing page). The real app runs on the phone.
+  if (Platform.OS === 'web') return <>{children}</>;
   return (
     <Suspense fallback={<Loading />}>
       <SQLiteProvider databaseName={DB_NAME} onInit={initDatabase} useSuspense>

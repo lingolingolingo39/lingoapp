@@ -8,6 +8,7 @@ export default function RootLayout() {
     <DbProvider>
       <StatusBar style="auto" />
       <Stack>
+        <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="ask" options={{ title: '💬 Ask' }} />
         <Stack.Screen name="settings" options={{ title: '⚙️ Settings' }} />
