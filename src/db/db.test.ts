@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/sql-js';
 import initSqlJs, { type Database } from 'sql.js';
 
 import seed from '../../assets/seed.json';
-import type { Seed } from '../../scripts/import-legacy';
+import type { Seed } from '../core/legacyParse';
 import { progress, progressByCategory } from '../core/progress';
 import { migrate, seedIfEmpty } from './init';
 import { getSetting, listReviewStates, listWords } from './queries';

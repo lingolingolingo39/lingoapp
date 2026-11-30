@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { dayString } from '../core/srs';
+import { getUndoInfo } from './importMerge';
 import { getReviewOverview } from './review';
 import { useDataVersion } from './version';
 
@@ -69,4 +70,12 @@ export const useReviewOverview = () => {
   const version = useDataVersion();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the refresh trigger
   return useMemo(() => getReviewOverview(db, dayString()), [db, version]);
+};
+
+/** When the last import happened (so it can be undone), or null. Refreshes after writes. */
+export const useUndoInfo = () => {
+  const db = useDb();
+  const version = useDataVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the refresh trigger
+  return useMemo(() => getUndoInfo(db), [db, version]);
 };

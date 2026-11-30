@@ -4,7 +4,7 @@ import { Suspense, useMemo, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 
 import seed from '../../assets/seed.json';
-import type { Seed } from '../../scripts/import-legacy';
+import type { Seed } from '../core/legacyParse';
 import { migrate, seedIfEmpty } from './init';
 import * as schema from './schema';
 import type { Db, RawSql } from './types';

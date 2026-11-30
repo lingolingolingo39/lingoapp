@@ -1,6 +1,6 @@
 import { count } from 'drizzle-orm';
 
-import type { Seed } from '../../scripts/import-legacy';
+import type { Seed } from '../core/legacyParse';
 import { DDL_V1, SCHEMA_VERSION } from './ddl';
 import { listWords, recomputeCounts } from './queries';
 import { languages, notes, sentenceEntries, sentences, settings, wordForms, words } from './schema';
