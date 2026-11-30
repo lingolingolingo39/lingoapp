@@ -22,10 +22,11 @@ export function progressByCategory(words: WordCount[]): Record<Exclude<Category,
 }
 
 /** Words used 0 or 1 times. */
-export const lowFrequency = (words: WordCount[]) => words.filter((w) => w.useCount <= 1);
+export const lowFrequency = <T extends WordCount>(words: T[]): T[] =>
+  words.filter((w) => w.useCount <= 1);
 
 /** Words that reached the target number of uses (default 10). */
-export const mastered = (words: WordCount[], target = 10) =>
+export const mastered = <T extends WordCount>(words: T[], target = 10): T[] =>
   words.filter((w) => w.useCount >= target);
 
 /** Colour bucket for a count badge: 0 red, 1 orange, 2–9 yellow, 10+ green. */

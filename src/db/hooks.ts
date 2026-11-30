@@ -1,6 +1,13 @@
 import { useMemo } from 'react';
 
-import { getSetting, listWords } from './queries';
+import {
+  getSetting,
+  getWordDetail,
+  listLanguages,
+  listNotes,
+  listSentences,
+  listWords,
+} from './queries';
 import { useDb } from './provider';
 
 /** All words with counts. Queries are synchronous and small (~250 rows), so no loading state. */
@@ -31,3 +38,23 @@ export function useLegacyCheck(): LegacyCheck | null {
   const db = useDb();
   return useMemo(() => getSetting<LegacyCheck | null>(db, 'legacy_check', null), [db]);
 }
+
+export const useLanguages = () => {
+  const db = useDb();
+  return useMemo(() => listLanguages(db), [db]);
+};
+
+export const useSentences = () => {
+  const db = useDb();
+  return useMemo(() => listSentences(db), [db]);
+};
+
+export const useNotes = () => {
+  const db = useDb();
+  return useMemo(() => listNotes(db), [db]);
+};
+
+export const useWordDetail = (id: string) => {
+  const db = useDb();
+  return useMemo(() => getWordDetail(db, id), [db, id]);
+};

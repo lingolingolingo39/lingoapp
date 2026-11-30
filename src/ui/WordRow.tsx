@@ -1,24 +1,41 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CountBadge } from './CountBadge';
 import { useTheme } from './theme';
 
 interface Props {
   title: string;
-  forms: string; // e.g. "🇹🇷 yapmak · 🇺🇿 qilmoq …"
+  forms: { flag: string; text: string }[]; // one entry per language, never split across lines
   count: number;
+  tag?: string; // small label shown next to the title (e.g. the category in search results)
+  onPress?: () => void;
 }
 
-export function WordRow({ title, forms, count }: Props) {
+export function WordRow({ title, forms, count, tag, onPress }: Props) {
   const t = useTheme();
   return (
-    <View style={[styles.row, { backgroundColor: t.card, borderColor: t.border }]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={[styles.row, { backgroundColor: t.card, borderColor: t.border }]}
+    >
       <View style={styles.texts}>
-        <Text style={[styles.title, { color: t.text }]}>{title}</Text>
-        <Text style={[styles.forms, { color: t.muted }]}>{forms}</Text>
+        <Text style={[styles.title, { color: t.text }]}>
+          {title}
+          {tag ? (
+            <Text style={{ color: t.muted, fontWeight: '400', fontSize: 13 }}> {tag}</Text>
+          ) : null}
+        </Text>
+        <View style={styles.forms}>
+          {forms.map((f) => (
+            <Text key={f.flag} style={[styles.form, { color: t.muted }]}>
+              {f.flag} {f.text}
+            </Text>
+          ))}
+        </View>
       </View>
       <CountBadge count={count} />
-    </View>
+    </Pressable>
   );
 }
 
@@ -28,10 +45,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 14,
-    minHeight: 64,
+    minHeight: 68,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  texts: { flex: 1, gap: 2 },
+  texts: { flex: 1, gap: 3 },
   title: { fontSize: 17, fontWeight: '600' },
-  forms: { fontSize: 14 },
+  forms: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 2 },
+  form: { fontSize: 14, lineHeight: 20 },
 });

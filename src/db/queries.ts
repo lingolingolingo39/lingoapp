@@ -1,8 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 
 import { countUses } from '../core/counter';
 import type { Category, WordCount } from '../core/progress';
-import { sentenceEntries, settings, wordForms, words } from './schema';
+import { languages, notes, sentenceEntries, sentences, settings, wordForms, words } from './schema';
 import type { Db } from './types';
 
 export interface WordRow extends WordCount {
@@ -74,4 +74,92 @@ export function listWords(db: Db): WordRow[] {
 export function getSetting<T>(db: Db, key: string, fallback: T): T {
   const row = db.select().from(settings).where(eq(settings.key, key)).get();
   return row ? safeJson<T>(row.value, fallback) : fallback;
+}
+
+export interface LanguageRow {
+  code: string;
+  name: string;
+  flag: string;
+  romanize: boolean;
+}
+
+/** Active languages in display order. */
+export function listLanguages(db: Db): LanguageRow[] {
+  return db
+    .select()
+    .from(languages)
+    .orderBy(languages.sortOrder)
+    .all()
+    .filter((l) => l.active)
+    .map(({ code, name, flag, romanize }) => ({ code, name, flag, romanize }));
+}
+
+export interface SentenceRow {
+  id: string;
+  english: string;
+  createdAt: string;
+  entries: Record<string, string>; // corrected text per language
+}
+
+/** All saved sentences, newest first. */
+export function listSentences(db: Db): SentenceRow[] {
+  const byId = new Map<string, Record<string, string>>();
+  for (const e of db.select().from(sentenceEntries).all()) {
+    const m = byId.get(e.sentenceId) ?? {};
+    m[e.lang] = e.corrected;
+    byId.set(e.sentenceId, m);
+  }
+  return db
+    .select()
+    .from(sentences)
+    .orderBy(desc(sentences.createdAt))
+    .all()
+    .map((s) => ({
+      id: s.id,
+      english: s.english,
+      createdAt: s.createdAt,
+      entries: byId.get(s.id) ?? {},
+    }));
+}
+
+export interface NoteRow {
+  id: string;
+  kind: 'trap' | 'grammar' | 'etymology';
+  title: string | null;
+  bodyMd: string;
+  createdAt: string;
+}
+
+/** All notes, newest first. */
+export function listNotes(db: Db): NoteRow[] {
+  return db
+    .select()
+    .from(notes)
+    .orderBy(desc(notes.createdAt))
+    .all()
+    .map((n) => ({
+      id: n.id,
+      kind: n.kind as NoteRow['kind'],
+      title: n.title,
+      bodyMd: n.bodyMd,
+      createdAt: n.createdAt,
+    }));
+}
+
+export interface WordDetail {
+  id: string;
+  key: string;
+  category: Category;
+  useCount: number;
+  forms: Record<string, { display: string; stems: string[] }>;
+}
+
+export function getWordDetail(db: Db, id: string): WordDetail | null {
+  const w = db.select().from(words).where(eq(words.id, id)).get();
+  if (!w) return null;
+  const forms: WordDetail['forms'] = {};
+  for (const f of db.select().from(wordForms).where(eq(wordForms.wordId, id)).all()) {
+    forms[f.lang] = { display: f.display, stems: safeJson<string[]>(f.stems, []) };
+  }
+  return { id: w.id, key: w.key, category: w.category as Category, useCount: w.useCount, forms };
 }

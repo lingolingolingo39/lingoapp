@@ -2,6 +2,10 @@ import { useColorScheme } from 'react-native';
 
 import type { countColor } from '../core/progress';
 
+/** Shared look: change these in one place to restyle the whole app. */
+export const radius = 16;
+export const space = { s: 8, m: 12, l: 16 };
+
 const light = {
   bg: '#f2f2f7',
   card: '#ffffff',
@@ -10,6 +14,8 @@ const light = {
   border: '#d8d8de',
   accent: '#2f6fed',
   sea: '#dbeafe',
+  chip: '#e6e6ee',
+  highlight: '#ffe58a',
   land: '#e9e4d8',
   landEdge: '#c7bfa8',
 };
@@ -21,6 +27,8 @@ const dark: typeof light = {
   border: '#3a3a3c',
   accent: '#6aa0ff',
   sea: '#0f1b2d',
+  chip: '#2c2c2e',
+  highlight: '#7a5d00',
   land: '#2b3340',
   landEdge: '#44505f',
 };

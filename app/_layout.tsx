@@ -12,6 +12,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="ask" options={{ title: '💬 Ask' }} />
         <Stack.Screen name="settings" options={{ title: '⚙️ Settings' }} />
+        <Stack.Screen name="practice" options={{ title: '💡 Practice next' }} />
         <Stack.Screen name="word/[id]" options={{ title: 'Word' }} />
       </Stack>
     </DbProvider>
