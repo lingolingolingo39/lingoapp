@@ -1,9 +1,11 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { DbProvider } from '@/db/provider';
+
 export default function RootLayout() {
   return (
-    <>
+    <DbProvider>
       <StatusBar style="auto" />
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -11,6 +13,6 @@ export default function RootLayout() {
         <Stack.Screen name="settings" options={{ title: '⚙️ Settings' }} />
         <Stack.Screen name="word/[id]" options={{ title: 'Word' }} />
       </Stack>
-    </>
+    </DbProvider>
   );
 }

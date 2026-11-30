@@ -4,3 +4,4 @@ dist
 docs
 package-lock.json
 CLAUDE.md
+assets/seed.json
